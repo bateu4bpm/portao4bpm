@@ -43,7 +43,7 @@
     <button class="mini" onclick="enviarPingTeste()">TESTAR COMUNICAÇÃO</button>
   </div>
 
-  <button id="btn" class="main" onclick="enviarComando5s()">ACENDER 10s</button>
+  <button id="btn" class="main" onclick="enviarComandoUnico()">ACENDER 10s</button>
   <div id="msg">Pronto</div>
 
   <script>
@@ -60,7 +60,6 @@
     let infoRede = '---';
     let infoIp = '---';
     let infoAck = '---';
-    let loopEnvio = null;
     let countdownLed = null;
 
     async function postTopico(topico, corpo) {
@@ -91,7 +90,7 @@
 
     async function checarCanais() {
       try {
-        const rPing = await fetch(`https://ntfy.sh/${TOPICO_PING}/json?poll=1&since=25s`, { cache: 'no-store' });
+        const rPing = await fetch(`https://ntfy.sh/${TOPICO_PING}/json?poll=1&since=60s`, { cache: 'no-store' });
         if (rPing.ok) {
           const obj = extrairUltimaMensagem(await rPing.text());
           if (obj && obj.message.startsWith('ONLINE')) {
@@ -104,7 +103,7 @@
       } catch (_) {}
 
       try {
-        const rAck = await fetch(`https://ntfy.sh/${TOPICO_ACK}/json?poll=1&since=60s`, { cache: 'no-store' });
+        const rAck = await fetch(`https://ntfy.sh/${TOPICO_ACK}/json?poll=1&since=2m`, { cache: 'no-store' });
         if (rAck.ok) {
           const obj = extrairUltimaMensagem(await rAck.text());
           if (obj && obj.message) infoAck = obj.message;
@@ -116,9 +115,9 @@
 
     function atualizarTela() {
       const seg = ultimoPingMs ? Math.floor((Date.now() - ultimoPingMs) / 1000) : 999;
-      if (seg <= 15) {
+      if (seg <= 45) {
         badge.className = 'badge ok';
-        badge.textContent = `ONLINE (ping há ${seg}s)`;
+        badge.textContent = `ONLINE (ping ha ${seg}s)`;
       } else {
         badge.className = 'badge';
         badge.textContent = ultimoPingMs ? `SEM SINAL (${seg}s)` : 'OFFLINE — aguardando Wemos';
@@ -132,35 +131,23 @@
       msg.textContent = ok ? 'PING enviado — aguarde ACK' : 'Falha ao enviar PING';
     }
 
-    async function enviarComando5s() {
-      clearInterval(loopEnvio);
+    async function enviarComandoUnico() {
       clearInterval(countdownLed);
-
       btn.disabled = true;
       btn.classList.add('on');
+      msg.textContent = 'Enviando comando unico...';
 
-      const fimEnvio = Date.now() + 5000;
-      let tentativas = 0;
-
-      const disparar = async () => {
-        tentativas += 1;
-        const ok = await postTopico(TOPICO_CMD, 'led10');
-        const restEnvio = Math.max(0, Math.ceil((fimEnvio - Date.now()) / 1000));
-        msg.textContent = ok
-          ? `Enviando comando (${tentativas}x, ${restEnvio}s)...`
-          : `Tentando reenviar (${tentativas}x)...`;
-
-        if (Date.now() >= fimEnvio) {
-          clearInterval(loopEnvio);
-          msg.textContent = 'Janela de 5s concluída — LED em ciclo de 10s';
-        }
-      };
-
-      await disparar();
-      loopEnvio = setInterval(disparar, 1200);
+      const ok = await postTopico(TOPICO_CMD, 'led10');
+      if (!ok) {
+        msg.textContent = 'Falha ao enviar comando';
+        btn.classList.remove('on');
+        btn.disabled = false;
+        return;
+      }
 
       let restLed = 10;
       btn.textContent = `${restLed}s`;
+      msg.textContent = 'Comando enviado — aguardando LED 10s';
       countdownLed = setInterval(() => {
         restLed -= 1;
         if (restLed <= 0) {
@@ -176,7 +163,7 @@
     }
 
     checarCanais();
-    setInterval(checarCanais, 2500);
+    setInterval(checarCanais, 15000);
     setInterval(atualizarTela, 1000);
   </script>
 </body>
