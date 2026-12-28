@@ -4,88 +4,88 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
-  <title>LED 4G</title>
+  <title>LED Wemos 10s</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body {
-      background: #000000;
-      color: #ffffff;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 22px;
-      padding: 24px;
-    }
-    input {
-      width: 100%;
-      max-width: 320px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      border: 1px solid #333;
-      background: #111;
-      color: #fff;
-      font-size: 15px;
-      text-align: center;
+      background: #000000; color: #ffffff; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px;
     }
     button {
-      width: 220px;
-      height: 220px;
-      border-radius: 50%;
-      border: 3px solid #333;
-      background: #111;
-      color: #fff;
-      font-size: 20px;
-      font-weight: bold;
-      cursor: pointer;
-      transition: all 0.2s ease;
+      width: 220px; height: 220px; border-radius: 50%;
+      border: 3px solid #333; background: #111; color: #fff;
+      font-size: 20px; font-weight: bold; cursor: pointer;
     }
     button.on {
-      background: #0a2a4a;
-      border-color: #2196f3;
-      box-shadow: 0 0 30px rgba(33, 150, 243, 0.45);
+      background: #0a2a4a; border-color: #2196f3;
+      box-shadow: 0 0 30px rgba(33, 150, 243, 0.5);
     }
-    #msg {
-      font-size: 14px;
-      color: #888;
-      text-align: center;
-    }
+    #msg { color: #9aa0a6; font-size: 14px; text-align: center; }
   </style>
 </head>
 <body>
-  <input id="topico" value="k2w-led-98f4a2c1" placeholder="Tópico">
-  <button id="btn" onclick="alternarLed()">LIGAR LED</button>
-  <div id="msg">Pronto para enviar pelo 4G</div>
+  <button id="btn" onclick="enviar10s()">ACENDER 10s</button>
+  <div id="msg">Pronto — qualquer internet</div>
 
   <script>
-    let ligado = false;
+    const TOPICO = 'k2w-led-98f4a2c1';
     const btn = document.getElementById('btn');
     const msg = document.getElementById('msg');
-    const topicoEl = document.getElementById('topico');
+    let timer = null;
 
-    async function alternarLed() {
-      const topico = encodeURIComponent(topicoEl.value.trim());
-      if (!topico) return;
+    async function enviar10s() {
+      btn.disabled = true;
+      btn.classList.add('on');
+      msg.textContent = 'Enviando comando...';
 
-      const proximoEstado = !ligado;
-      const comando = proximoEstado ? 'ligar' : 'desligar';
-      msg.textContent = `Enviando "${comando}"...`;
+      const url = `https://ntfy.sh/${TOPICO}`;
+      let ok = false;
 
       try {
-        const res = await fetch(`https://ntfy.sh/${topico}`, {
-          method: 'POST',
-          body: comando
-        });
-        if (!res.ok) throw new Error(res.status);
-
-        ligado = proximoEstado;
-        btn.classList.toggle('on', ligado);
-        btn.textContent = ligado ? 'DESLIGAR LED' : 'LIGAR LED';
-        msg.textContent = ligado ? 'Comando LIGAR enviado' : 'Comando DESLIGAR enviado';
-      } catch {
-        msg.textContent = 'Falha ao enviar no 4G';
+        const r = await fetch(url, { method: 'POST', body: 'led10' });
+        ok = r.ok;
+      } catch (_) {
+        ok = false;
       }
+
+      if (!ok && navigator.sendBeacon) {
+        ok = navigator.sendBeacon(url, 'led10');
+      }
+
+      if (!ok) {
+        try {
+          await fetch(url, { method: 'POST', mode: 'no-cors', body: 'led10' });
+          ok = true;
+        } catch (_) {
+          ok = false;
+        }
+      }
+
+      if (!ok) {
+        msg.textContent = 'Falha ao falar com o servidor';
+        btn.classList.remove('on');
+        btn.disabled = false;
+        return;
+      }
+
+      msg.textContent = 'Comando enviado — LED por 10s';
+      clearTimeout(timer);
+      let rest = 10;
+      btn.textContent = `${rest}s`;
+
+      timer = setInterval(() => {
+        rest -= 1;
+        if (rest <= 0) {
+          clearInterval(timer);
+          btn.classList.remove('on');
+          btn.textContent = 'ACENDER 10s';
+          btn.disabled = false;
+          msg.textContent = 'Pronto';
+        } else {
+          btn.textContent = `${rest}s`;
+        }
+      }, 1000);
     }
   </script>
 </body>
