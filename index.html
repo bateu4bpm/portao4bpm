@@ -4,90 +4,141 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
-  <title>LED Wemos — Diagnóstico</title>
+  <title>LED Wemos — Link Bidirecional</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body {
-      background: #000000; color: #fff; min-height: 100vh;
+      background: #000000; color: #ffffff; min-height: 100vh;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 18px; padding: 24px;
+      gap: 16px; padding: 24px;
     }
     .badge {
       padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
       border: 1px solid #444; background: #141414; color: #f44336;
     }
     .badge.ok { color: #4caf50; border-color: #2e7d32; background: #0d2211; }
-    button {
-      width: 220px; height: 220px; border-radius: 50%;
+    .meta { font-size: 13px; color: #bdbdbd; text-align: center; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .mini {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid #3a3a3a;
+      background: #141414; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.main {
+      width: 210px; height: 210px; border-radius: 50%;
       border: 3px solid #333; background: #111; color: #fff;
       font-size: 20px; font-weight: bold; cursor: pointer;
     }
-    button.on {
+    button.main.on {
       background: #0a2a4a; border-color: #2196f3;
       box-shadow: 0 0 30px rgba(33, 150, 243, 0.5);
     }
-    #msg { color: #9aa0a6; font-size: 14px; text-align: center; }
+    #msg { color: #9aa0a6; font-size: 14px; text-align: center; max-width: 340px; }
   </style>
 </head>
 <body>
-  <div id="badge" class="badge">OFFLINE — tentando conectar...</div>
-  <button id="btn" onclick="enviar10s()">ACENDER 10s</button>
-  <div id="msg">Aguardando ping do Wemos</div>
+  <div id="badge" class="badge">OFFLINE — aguardando Wemos</div>
+  <div id="meta" class="meta">Rede: --- | IP: --- | ACK: ---</div>
+
+  <div class="row">
+    <button class="mini" onclick="enviarPingTeste()">TESTAR COMUNICAÇÃO</button>
+  </div>
+
+  <button id="btn" class="main" onclick="enviar10s()">ACENDER 10s</button>
+  <div id="msg">Pronto</div>
 
   <script>
     const TOPICO_CMD  = 'k2w-led-98f4a2c1';
     const TOPICO_PING = 'k2w-led-98f4a2c1-ping';
+    const TOPICO_ACK  = 'k2w-led-98f4a2c1-ack';
 
     const badge = document.getElementById('badge');
+    const meta  = document.getElementById('meta');
     const btn   = document.getElementById('btn');
     const msg   = document.getElementById('msg');
 
     let ultimoPingMs = 0;
+    let infoRede = '---';
+    let infoIp = '---';
+    let infoAck = '---';
     let timerLed = null;
 
-    async function checarOnline() {
+    async function postTopico(topico, corpo) {
+      const url = `https://ntfy.sh/${topico}`;
       try {
-        const r = await fetch(`https://ntfy.sh/${TOPICO_PING}/json?poll=1&since=20s`, { cache: 'no-store' });
-        if (r.ok) {
-          const txt = await r.text();
-          if (txt.includes('ONLINE')) {
+        const r = await fetch(url, { method: 'POST', body: corpo });
+        if (r.ok) return true;
+      } catch (_) {}
+      if (navigator.sendBeacon && navigator.sendBeacon(url, corpo)) return true;
+      try {
+        await fetch(url, { method: 'POST', mode: 'no-cors', body: corpo });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function extrairUltimaMensagem(texto) {
+      const linhas = texto.trim().split('\n').filter(Boolean);
+      for (let i = linhas.length - 1; i >= 0; i--) {
+        try {
+          const obj = JSON.parse(linhas[i]);
+          if (obj && typeof obj.message === 'string') return obj;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function checarCanais() {
+      try {
+        const rPing = await fetch(`https://ntfy.sh/${TOPICO_PING}/json?poll=1&since=25s`, { cache: 'no-store' });
+        if (rPing.ok) {
+          const obj = extrairUltimaMensagem(await rPing.text());
+          if (obj && obj.message.startsWith('ONLINE')) {
             ultimoPingMs = Date.now();
+            const partes = obj.message.split('|');
+            infoRede = partes[1] || infoRede;
+            infoIp   = partes[2] || infoIp;
           }
         }
       } catch (_) {}
-      atualizarSelo();
+
+      try {
+        const rAck = await fetch(`https://ntfy.sh/${TOPICO_ACK}/json?poll=1&since=60s`, { cache: 'no-store' });
+        if (rAck.ok) {
+          const obj = extrairUltimaMensagem(await rAck.text());
+          if (obj && obj.message) infoAck = obj.message;
+        }
+      } catch (_) {}
+
+      atualizarTela();
     }
 
-    function atualizarSelo() {
+    function atualizarTela() {
       const seg = ultimoPingMs ? Math.floor((Date.now() - ultimoPingMs) / 1000) : 999;
       if (seg <= 15) {
         badge.className = 'badge ok';
         badge.textContent = `ONLINE (ping há ${seg}s)`;
       } else {
         badge.className = 'badge';
-        badge.textContent = ultimoPingMs ? `SEM SINAL (${seg}s)` : 'OFFLINE — tentando conectar...';
+        badge.textContent = ultimoPingMs ? `SEM SINAL (${seg}s)` : 'OFFLINE — aguardando Wemos';
       }
+      meta.textContent = `Rede: ${infoRede} | IP: ${infoIp} | ACK: ${infoAck}`;
+    }
+
+    async function enviarPingTeste() {
+      msg.textContent = 'Enviando PING de teste ao Wemos...';
+      const ok = await postTopico(TOPICO_CMD, 'ping');
+      msg.textContent = ok ? 'PING enviado — aguarde ACK do Wemos' : 'Falha ao enviar PING';
     }
 
     async function enviar10s() {
       btn.disabled = true;
       btn.classList.add('on');
-      msg.textContent = 'Enviando comando...';
-      const url = `https://ntfy.sh/${TOPICO_CMD}`;
-      let ok = false;
+      msg.textContent = 'Enviando led10...';
 
-      try {
-        const r = await fetch(url, { method: 'POST', body: 'led10' });
-        ok = r.ok;
-      } catch (_) {}
-
-      if (!ok && navigator.sendBeacon) ok = navigator.sendBeacon(url, 'led10');
+      const ok = await postTopico(TOPICO_CMD, 'led10');
       if (!ok) {
-        try { await fetch(url, { method: 'POST', mode: 'no-cors', body: 'led10' }); ok = true; } catch (_) {}
-      }
-
-      if (!ok) {
-        msg.textContent = 'Falha ao enviar — tentando de novo';
+        msg.textContent = 'Falha ao enviar comando';
         btn.classList.remove('on');
         btn.disabled = false;
         return;
@@ -95,7 +146,7 @@
 
       let rest = 10;
       btn.textContent = `${rest}s`;
-      msg.textContent = 'Comando enviado — LED por 10s';
+      msg.textContent = 'Comando enviado — aguardando ACK / LED 10s';
       clearInterval(timerLed);
       timerLed = setInterval(() => {
         rest -= 1;
@@ -111,9 +162,9 @@
       }, 1000);
     }
 
-    checarOnline();
-    setInterval(checarOnline, 2500);
-    setInterval(atualizarSelo, 1000);
+    checarCanais();
+    setInterval(checarCanais, 2500);
+    setInterval(atualizarTela, 1000);
   </script>
 </body>
 </html>
