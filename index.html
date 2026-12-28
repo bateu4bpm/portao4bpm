@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#000000">
+  <title>LED 4G</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body {
+      background: #000000;
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 24px;
+    }
+    input {
+      width: 100%;
+      max-width: 320px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #333;
+      background: #111;
+      color: #fff;
+      font-size: 15px;
+      text-align: center;
+    }
+    button {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      border: 3px solid #333;
+      background: #111;
+      color: #fff;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    button.on {
+      background: #0a2a4a;
+      border-color: #2196f3;
+      box-shadow: 0 0 30px rgba(33, 150, 243, 0.45);
+    }
+    #msg {
+      font-size: 14px;
+      color: #888;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <input id="topico" value="k2w-led-98f4a2c1" placeholder="Tópico">
+  <button id="btn" onclick="alternarLed()">LIGAR LED</button>
+  <div id="msg">Pronto para enviar pelo 4G</div>
+
+  <script>
+    let ligado = false;
+    const btn = document.getElementById('btn');
+    const msg = document.getElementById('msg');
+    const topicoEl = document.getElementById('topico');
+
+    async function alternarLed() {
+      const topico = encodeURIComponent(topicoEl.value.trim());
+      if (!topico) return;
+
+      const proximoEstado = !ligado;
+      const comando = proximoEstado ? 'ligar' : 'desligar';
+      msg.textContent = `Enviando "${comando}"...`;
+
+      try {
+        const res = await fetch(`https://ntfy.sh/${topico}`, {
+          method: 'POST',
+          body: comando
+        });
+        if (!res.ok) throw new Error(res.status);
+
+        ligado = proximoEstado;
+        btn.classList.toggle('on', ligado);
+        btn.textContent = ligado ? 'DESLIGAR LED' : 'LIGAR LED';
+        msg.textContent = ligado ? 'Comando LIGAR enviado' : 'Comando DESLIGAR enviado';
+      } catch {
+        msg.textContent = 'Falha ao enviar no 4G';
+      }
+    }
+  </script>
+</body>
+</html>
