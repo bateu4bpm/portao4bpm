@@ -43,7 +43,7 @@
     <button class="mini" onclick="enviarPingTeste()">TESTAR COMUNICAÇÃO</button>
   </div>
 
-  <button id="btn" class="main" onclick="enviar10s()">ACENDER 10s</button>
+  <button id="btn" class="main" onclick="enviarComando5s()">ACENDER 10s</button>
   <div id="msg">Pronto</div>
 
   <script>
@@ -60,7 +60,8 @@
     let infoRede = '---';
     let infoIp = '---';
     let infoAck = '---';
-    let timerLed = null;
+    let loopEnvio = null;
+    let countdownLed = null;
 
     async function postTopico(topico, corpo) {
       const url = `https://ntfy.sh/${topico}`;
@@ -126,38 +127,50 @@
     }
 
     async function enviarPingTeste() {
-      msg.textContent = 'Enviando PING de teste ao Wemos...';
+      msg.textContent = 'Enviando PING...';
       const ok = await postTopico(TOPICO_CMD, 'ping');
-      msg.textContent = ok ? 'PING enviado — aguarde ACK do Wemos' : 'Falha ao enviar PING';
+      msg.textContent = ok ? 'PING enviado — aguarde ACK' : 'Falha ao enviar PING';
     }
 
-    async function enviar10s() {
+    async function enviarComando5s() {
+      clearInterval(loopEnvio);
+      clearInterval(countdownLed);
+
       btn.disabled = true;
       btn.classList.add('on');
-      msg.textContent = 'Enviando led10...';
 
-      const ok = await postTopico(TOPICO_CMD, 'led10');
-      if (!ok) {
-        msg.textContent = 'Falha ao enviar comando';
-        btn.classList.remove('on');
-        btn.disabled = false;
-        return;
-      }
+      const fimEnvio = Date.now() + 5000;
+      let tentativas = 0;
 
-      let rest = 10;
-      btn.textContent = `${rest}s`;
-      msg.textContent = 'Comando enviado — aguardando ACK / LED 10s';
-      clearInterval(timerLed);
-      timerLed = setInterval(() => {
-        rest -= 1;
-        if (rest <= 0) {
-          clearInterval(timerLed);
+      const disparar = async () => {
+        tentativas += 1;
+        const ok = await postTopico(TOPICO_CMD, 'led10');
+        const restEnvio = Math.max(0, Math.ceil((fimEnvio - Date.now()) / 1000));
+        msg.textContent = ok
+          ? `Enviando comando (${tentativas}x, ${restEnvio}s)...`
+          : `Tentando reenviar (${tentativas}x)...`;
+
+        if (Date.now() >= fimEnvio) {
+          clearInterval(loopEnvio);
+          msg.textContent = 'Janela de 5s concluída — LED em ciclo de 10s';
+        }
+      };
+
+      await disparar();
+      loopEnvio = setInterval(disparar, 1200);
+
+      let restLed = 10;
+      btn.textContent = `${restLed}s`;
+      countdownLed = setInterval(() => {
+        restLed -= 1;
+        if (restLed <= 0) {
+          clearInterval(countdownLed);
           btn.classList.remove('on');
           btn.textContent = 'ACENDER 10s';
           btn.disabled = false;
           msg.textContent = 'Pronto';
         } else {
-          btn.textContent = `${rest}s`;
+          btn.textContent = `${restLed}s`;
         }
       }, 1000);
     }
