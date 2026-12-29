@@ -1,170 +1,2434 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#000000">
-  <title>LED Wemos — Link Bidirecional</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#3f4c8f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Portão 4º BPM" />
+  <title>Acesso Portão - 4º BPM</title>
+  <link rel="icon" type="image/png" href="./imagens/icon-192.png" />
+  <link rel="apple-touch-icon" href="./imagens/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-    body {
-      background: #000000; color: #ffffff; min-height: 100vh;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 16px; padding: 24px;
+    :root {
+      /* Ajuste facil das margens da caixa branca (20% total lateral = 10% cada lado, expansivel para baixo) */
+      --card-width: min(80vw, 430px);
+      --card-top-gap: 4.5vh;
+      --card-bg: rgba(255, 255, 255, 0.89);
+      --card-radius: 26px;
+
+      --navy: #23293F;
+      --navy-text: #2A2F42;
+      --gold: #FFD000;
+      --green: #0A7B16;
+      --green-dark: #075E10;
+      --red: #F00000;
+      --red-dark: #B50000;
+      --gray-box: #C1C1BD;
+      --gray-input: #BFBFBB;
+      --muted: #5C5F6E;
     }
-    .badge {
-      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
-      border: 1px solid #444; background: #141414; color: #f44336;
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    .badge.ok { color: #4caf50; border-color: #2e7d32; background: #0d2211; }
-    .meta { font-size: 13px; color: #bdbdbd; text-align: center; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-    .mini {
-      padding: 10px 16px; border-radius: 10px; border: 1px solid #3a3a3a;
-      background: #141414; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: #3f4c8f;
+      color: var(--navy-text);
+      overflow-x: hidden;
     }
-    button.main {
-      width: 210px; height: 210px; border-radius: 50%;
-      border: 3px solid #333; background: #111; color: #fff;
-      font-size: 20px; font-weight: bold; cursor: pointer;
+
+    /* Fundo livre em toda a tela do celular */
+    .bg-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image: url('./imagens/fundo.jpg');
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-size: cover;
+      pointer-events: none;
     }
-    button.main.on {
-      background: #0a2a4a; border-color: #2196f3;
-      box-shadow: 0 0 30px rgba(33, 150, 243, 0.5);
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: max(env(safe-area-inset-top), var(--card-top-gap));
+      padding-bottom: max(env(safe-area-inset-bottom), 22px);
     }
-    #msg { color: #9aa0a6; font-size: 14px; text-align: center; max-width: 340px; }
+
+    .screen {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Barra externa acima da caixa branca (ex: PAINEL ADM) */
+    .top-outer-bar {
+      width: var(--card-width);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 0 4px;
+      min-height: 22px;
+    }
+
+    .top-outer-link {
+      background: none;
+      border: none;
+      color: #0D101B;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 8px;
+      transition: opacity 0.2s;
+    }
+
+    .top-outer-link:active {
+      opacity: 0.6;
+    }
+
+    .top-outer-link.subtle {
+      color: rgba(255, 255, 255, 0.92);
+      font-weight: 700;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Caixa branca principal (expansivel para baixo) */
+    .glass-card {
+      width: var(--card-width);
+      background: var(--card-bg);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      border-radius: var(--card-radius);
+      padding: 20px 18px 22px;
+      box-shadow: 0 12px 32px rgba(15, 20, 50, 0.25);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .footer-version {
+      margin-top: 16px;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ==================== TELA 1: LOGIN ==================== */
+    .login-crest {
+      width: 118px;
+      height: auto;
+      margin: 4px auto 10px;
+      display: block;
+      object-fit: contain;
+    }
+
+    .login-main-title {
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--navy-text);
+      letter-spacing: 0.5px;
+      margin-bottom: 24px;
+    }
+
+    .login-section-label {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #111;
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+
+    .field-bar {
+      width: 100%;
+      background: var(--gray-input);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      height: 46px;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .field-bar label {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #222;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .field-bar input,
+    .field-bar select {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      text-align: right;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #111;
+    }
+
+    .field-bar input::placeholder {
+      color: #5E5E5C;
+      font-weight: 500;
+      font-size: 0.78rem;
+    }
+
+    .eye-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #444;
+      display: flex;
+      align-items: center;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+
+    .bio-squircle {
+      width: 96px;
+      height: 96px;
+      margin: 14px auto 22px;
+      border-radius: 28px;
+      background: #6D6D6D;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+      transition: transform 0.15s ease, background 0.2s;
+    }
+
+    .bio-squircle:active {
+      transform: scale(0.95);
+      background: #555;
+    }
+
+    .btn-enter-green {
+      width: 58%;
+      min-width: 165px;
+      height: 52px;
+      margin: 0 auto 24px;
+      border: none;
+      border-radius: 20px;
+      background: var(--green);
+      color: #FFFFFF;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(10, 123, 22, 0.35);
+      transition: transform 0.15s ease, background 0.2s;
+    }
+
+    .btn-enter-green:active {
+      transform: scale(0.97);
+      background: var(--green-dark);
+    }
+
+    .btn-enter-green:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-register-link {
+      background: none;
+      border: none;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      color: #111;
+      gap: 4px;
+    }
+
+    .btn-register-link .reg-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.1;
+    }
+
+    .btn-register-link .reg-sub {
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #222;
+    }
+
+    /* ==================== CABECALHO PADRAO (MAIN & ADM) ==================== */
+    .header-grid {
+      display: grid;
+      grid-template-columns: 56px 1fr 66px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .header-crest {
+      width: 56px;
+      height: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .header-center {
+      text-align: center;
+      min-width: 0;
+    }
+
+    .header-title {
+      font-size: 1.06rem;
+      font-weight: 900;
+      color: var(--navy-text);
+      line-height: 1.15;
+    }
+
+    .header-welcome {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--navy-text);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-last-access {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .date-badge {
+      background: var(--navy);
+      border-radius: 16px;
+      padding: 7px 4px;
+      text-align: center;
+      color: var(--gold);
+      line-height: 1.05;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    .date-badge .d-day {
+      font-size: 1.2rem;
+      font-weight: 900;
+      display: block;
+    }
+
+    .date-badge .d-mon {
+      font-size: 0.92rem;
+      font-weight: 900;
+      display: block;
+      text-transform: uppercase;
+    }
+
+    .date-badge .d-year {
+      font-size: 0.64rem;
+      font-weight: 800;
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* ==================== STATUS CARDS (PORTAO + GPS) ==================== */
+    .status-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 4px 6px 14px;
+    }
+
+    .status-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .status-tile {
+      width: 96px;
+      height: 92px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      color: #FFFFFF;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
+      transition: background 0.25s ease;
+    }
+
+    .status-tile.is-green {
+      background: var(--green);
+    }
+
+    .status-tile.is-red {
+      background: var(--red);
+    }
+
+    .status-tile svg {
+      width: 42px;
+      height: 36px;
+      margin-bottom: 4px;
+    }
+
+    .status-tile .tile-title {
+      font-size: 0.68rem;
+      font-weight: 900;
+      line-height: 1.15;
+      text-transform: uppercase;
+    }
+
+    .status-caption {
+      margin-top: 6px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #666873;
+      line-height: 1.25;
+      text-transform: uppercase;
+    }
+
+    /* ==================== SLIDER 3D INTERATIVO ==================== */
+    .slider-outer-wrap {
+      width: calc(100% + 44px);
+      margin-left: -22px;
+      margin-top: 6px;
+      margin-bottom: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+
+    .slider-shell {
+      position: relative;
+      width: 100%;
+      height: 82px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #2B2F36 0%, #14161A 55%, #0D0F12 100%);
+      padding: 13px 28px 13px 14px;
+      box-shadow:
+        0 10px 22px rgba(0, 0, 0, 0.35),
+        inset 0 2px 3px rgba(255, 255, 255, 0.14),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+    }
+
+    /* Ranhura lateral direita igual ao controle do layout */
+    .slider-shell::after {
+      content: "";
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 7px;
+      height: 26px;
+      border-radius: 4px;
+      background: #08090B;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .slider-track {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.25s ease;
+      background: linear-gradient(180deg, #07C455 0%, #059E40 50%, #067D33 100%);
+      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.28);
+    }
+
+    .slider-track.offline-mode {
+      background: linear-gradient(180deg, #E30000 0%, #C20000 50%, #990000 100%);
+    }
+
+    .slider-track.active-green {
+      background: linear-gradient(180deg, #10E063 0%, #08B54B 55%, #068A38 100%);
+    }
+
+    .slider-label {
+      color: #FFFFFF;
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding-left: 44px;
+      padding-right: 10px;
+      text-align: center;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .slider-knob {
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F1F2F4 70%, #D9DCE0 100%);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      z-index: 2;
+    }
+
+    .slider-knob:active {
+      cursor: grabbing;
+    }
+
+    .slider-track.offline-mode .slider-knob {
+      cursor: not-allowed;
+    }
+
+    .slider-feedback {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #444755;
+      margin-top: 6px;
+      min-height: 16px;
+    }
+
+    /* ==================== MURAL DE AVISO (IMAGEM ADM) ==================== */
+    .notice-frame {
+      width: 100%;
+      min-height: 126px;
+      background: var(--gray-box);
+      border: 2px solid #121212;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .notice-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+
+    .notice-placeholder {
+      text-align: center;
+      padding: 18px 12px;
+      color: #111;
+      font-size: 0.92rem;
+      font-weight: 900;
+      line-height: 1.35;
+      text-transform: uppercase;
+    }
+
+    /* ==================== ULTIMOS ACESSOS ==================== */
+    .history-box {
+      width: 100%;
+      background: var(--gray-box);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .history-title {
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: var(--navy-text);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .history-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-list li {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #111;
+      text-transform: uppercase;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .external-alert {
+      background: #FEF3C7;
+      border: 1px solid #D97706;
+      color: #92400E;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    /* ==================== TELA CADASTRO ==================== */
+    .reg-form-title {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--navy-text);
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    .btn-secondary-navy {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: var(--navy);
+      color: #FFF;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .alert-box {
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid #B45309;
+      background: #FEF3C7;
+      color: #78350F;
+    }
+
+    /* ==================== TELA 4: PAINEL ADM ==================== */
+    .adm-title {
+      text-align: center;
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: #0D101B;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .adm-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .adm-tab-btn {
+      border: 1px solid #C8CAD4;
+      background: #E7E8EE;
+      color: var(--navy-text);
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .adm-tab-btn.active {
+      background: var(--navy);
+      color: var(--gold);
+      border-color: var(--navy);
+    }
+
+    .adm-toolbar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .adm-search {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid #C0C3CE;
+      background: #FFFFFF;
+      padding: 0 10px;
+      font-size: 0.8rem;
+      color: #111;
+      outline: none;
+    }
+
+    .adm-btn-small {
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      background: var(--navy);
+      color: #FFF;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 0 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .adm-count {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .adm-list-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 46vh;
+      overflow-y: auto;
+      padding-right: 2px;
+      margin-bottom: 12px;
+    }
+
+    .user-row {
+      background: #FFFFFF;
+      border: 1px solid #D4D6DF;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .user-info-txt {
+      font-size: 0.76rem;
+      line-height: 1.38;
+      color: #1F2333;
+    }
+
+    .user-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-status {
+      font-size: 0.64rem;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .st-ativo { background: #DCFCE7; color: #166534; }
+    .st-pendente { background: #FEF3C7; color: #92400E; }
+    .st-bloqueado { background: #FEE2E2; color: #991B1B; }
+
+    .btn-mini {
+      border: none;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #FFF;
+      cursor: pointer;
+    }
+
+    .btn-mini-green { background: var(--green); }
+    .btn-mini-red { background: #DC2626; }
+
+    .adm-switch-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--navy-text);
+    }
+
+    /* Switch estilizado */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 22px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-round {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background-color: #B4B8C5;
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+
+    .slider-round::before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider-round {
+      background-color: var(--navy);
+    }
+
+    .switch input:checked + .slider-round.green-sw {
+      background-color: var(--green);
+    }
+
+    .switch input:checked + .slider-round::before {
+      transform: translateX(16px);
+    }
+
+    /* Horarios */
+    .sched-row {
+      background: #FFFFFF;
+      border: 1px solid #D4D6DF;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    .sched-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .time-input {
+      border: 1px solid #C0C3CE;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--navy);
+      background: #F8F9FC;
+    }
+
+    .days-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .day-chip {
+      text-align: center;
+      padding: 5px 2px;
+      border-radius: 8px;
+      font-size: 0.66rem;
+      font-weight: 800;
+      background: #ECEEF4;
+      color: #55596B;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .day-chip.selected {
+      background: var(--green);
+      color: #FFFFFF;
+    }
+
+    .btn-save-adm {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 14px;
+      background: var(--green);
+      color: #FFFFFF;
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 5px 12px rgba(10, 123, 22, 0.3);
+      margin-top: 6px;
+    }
+
+    .adm-toast {
+      margin-top: 8px;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-align: center;
+      border: 1px solid transparent;
+    }
+
+    /* ==================== BANNER DE INSTALACAO PWA ==================== */
+    .install-banner {
+      position: fixed;
+      left: 50%;
+      bottom: max(env(safe-area-inset-bottom), 14px);
+      transform: translateX(-50%);
+      width: min(92vw, 420px);
+      background: rgba(35, 41, 63, 0.97);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 208, 0, 0.45);
+      border-radius: 18px;
+      padding: 12px 14px;
+      z-index: 9999;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .install-banner img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .install-banner-text {
+      flex: 1;
+      font-size: 0.74rem;
+      line-height: 1.3;
+    }
+
+    .install-banner-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .btn-install-now {
+      border: none;
+      border-radius: 10px;
+      background: #0A9B22;
+      color: #FFF;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 7px 11px;
+      cursor: pointer;
+    }
+
+    .btn-install-close {
+      border: none;
+      background: transparent;
+      color: #C7CBE0;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <div id="badge" class="badge">OFFLINE — aguardando Wemos</div>
-  <div id="meta" class="meta">Rede: --- | IP: --- | ACK: ---</div>
+  <!-- Fundo livre em toda a tela -->
+  <div class="bg-fullscreen"></div>
 
-  <div class="row">
-    <button class="mini" onclick="enviarPingTeste()">TESTAR COMUNICAÇÃO</button>
+  <div class="app-shell">
+
+    <!-- ==================== TELA 1: LOGIN ==================== -->
+    <section id="screen-login" class="screen">
+      <div class="top-outer-bar">
+        <span></span>
+        <button id="btn-install-manual-top" class="top-outer-link subtle hidden" type="button">+ INSTALAR APP</button>
+      </div>
+
+      <div class="glass-card">
+        <img src="./imagens/brasao.png" alt="4º Batalhão" class="login-crest" />
+        <h1 class="login-main-title">ACESSO PORTÃO</h1>
+
+        <div class="login-section-label">LOGIN</div>
+
+        <div class="field-bar">
+          <label for="login-usuario">USUÁRIO</label>
+          <input id="login-usuario" type="tel" inputmode="numeric" autocomplete="username" placeholder="SEU CPF COMPLETO" />
+        </div>
+
+        <div class="field-bar">
+          <label for="login-senha">SENHA</label>
+          <input id="login-senha" type="password" autocomplete="current-password" placeholder="5 DIGITOS DO CPF" />
+          <button type="button" class="eye-btn toggle-pass" data-target="login-senha" aria-label="Mostrar senha">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Botao Biometria (Digital) -->
+        <button id="btn-bio-hero" class="bio-squircle" type="button" aria-label="Entrar com digital">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+            <path d="M2 12a10 10 0 0 1 18-6"/>
+            <path d="M2 16h.01"/>
+            <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+            <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          </svg>
+        </button>
+
+        <button id="btn-login-pass" class="btn-enter-green" type="button">ENTRAR</button>
+
+        <button id="btn-go-register" class="btn-register-link" type="button">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="18" r="16.5"/>
+            <rect x="11" y="10" width="12" height="15" rx="2"/>
+            <line x1="14" y1="14" x2="20" y2="14"/>
+            <line x1="14" y1="18" x2="18" y2="18"/>
+            <path d="M19 24l5-5 2 2-5 5-3 1 1-3z" fill="#FFFFFF"/>
+          </svg>
+          <span class="reg-title">CADASTRAR</span>
+          <span class="reg-sub">NOVO USUÁRIO OU DIGITAL</span>
+        </button>
+      </div>
+
+      <div class="footer-version">App Portão 4º BPM - v1.0 (beta)</div>
+    </section>
+
+    <!-- ==================== TELA 1B: CADASTRO ==================== -->
+    <section id="screen-register" class="screen hidden">
+      <div class="top-outer-bar">
+        <button id="btn-back-login" class="top-outer-link subtle" type="button">← VOLTAR AO LOGIN</button>
+        <span></span>
+      </div>
+
+      <div class="glass-card">
+        <img src="./imagens/brasao.png" alt="4º Batalhão" class="login-crest" style="width:82px; margin-bottom:6px;" />
+        <div class="reg-form-title">CADASTRAR USUÁRIO</div>
+
+        <div class="field-bar">
+          <label for="reg-graduacao">POSTO/GRAD</label>
+          <select id="reg-graduacao">
+            <option value="">Selecione...</option>
+            <option value="Soldado">Soldado</option>
+            <option value="Cabo">Cabo</option>
+            <option value="3º Sargento">3º Sargento</option>
+            <option value="2º Sargento">2º Sargento</option>
+            <option value="1º Sargento">1º Sargento</option>
+            <option value="Subtenente">Subtenente</option>
+            <option value="Aspirante">Aspirante</option>
+            <option value="2º Tenente">2º Tenente</option>
+            <option value="1º Tenente">1º Tenente</option>
+            <option value="Capitão">Capitão</option>
+            <option value="Major">Major</option>
+            <option value="Tenente-Coronel">Tenente-Coronel</option>
+            <option value="Coronel">Coronel</option>
+            <option value="Civil / Servidor">Civil / Servidor</option>
+          </select>
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-nome-completo">NOME</label>
+          <input id="reg-nome-completo" type="text" placeholder="NOME COMPLETO" />
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-nome-guerra">GUERRA</label>
+          <input id="reg-nome-guerra" type="text" placeholder="EX: SD. ALMEIDA" />
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-cpf">CPF</label>
+          <input id="reg-cpf" type="tel" inputmode="numeric" maxlength="11" placeholder="11 NÚMEROS SEM PONTOS" />
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-celular">CELULAR 1</label>
+          <input id="reg-celular" type="tel" inputmode="numeric" maxlength="11" placeholder="DDD + NÚMERO" />
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-celular2">CELULAR 2</label>
+          <input id="reg-celular2" type="tel" inputmode="numeric" maxlength="11" placeholder="OPCIONAL" />
+        </div>
+
+        <div class="field-bar">
+          <label for="reg-senha">SENHA</label>
+          <input id="reg-senha" type="password" placeholder="PADRÃO: 5 DÍGITOS DO CPF" />
+          <button type="button" class="eye-btn toggle-pass" data-target="reg-senha" aria-label="Mostrar senha">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+
+        <button id="btn-reg-bio" class="btn-secondary-navy" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFD000" stroke-width="2" stroke-linecap="round">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+            <path d="M2 12a10 10 0 0 1 18-6"/>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          </svg>
+          <span id="reg-bio-label">CADASTRAR DIGITAL</span>
+        </button>
+
+        <div id="register-pending-box" class="alert-box hidden"></div>
+
+        <button id="btn-submit-register" class="btn-enter-green" style="width:100%; height:48px; font-size:1.05rem; margin-bottom:4px;" type="button">
+          ENVIAR CADASTRO
+        </button>
+      </div>
+
+      <div class="footer-version">App Portão 4º BPM - v1.0 (beta)</div>
+    </section>
+
+    <!-- ==================== TELAS 2 & 3: PRINCIPAL (ONLINE / OFFLINE) ==================== -->
+    <section id="screen-main" class="screen hidden">
+      <div class="top-outer-bar">
+        <button id="btn-logout" class="top-outer-link subtle" type="button">SAIR</button>
+        <button id="btn-open-adm" class="top-outer-link hidden" type="button">PAINEL ADM</button>
+      </div>
+
+      <div class="glass-card">
+        <!-- Cabecalho -->
+        <div class="header-grid">
+          <img src="./imagens/brasao.png" alt="4º Batalhão" class="header-crest" />
+          <div class="header-center">
+            <div class="header-title">ACESSO PORTÃO</div>
+            <div id="header-user-name" class="header-welcome">Seja Bem Vindo</div>
+            <div id="header-last-access" class="header-last-access">Último acesso: --/--/----</div>
+          </div>
+          <div class="date-badge">
+            <span class="d-day js-date-day">--</span>
+            <span class="d-mon js-date-mon">---</span>
+            <span class="d-year js-date-year">----</span>
+          </div>
+        </div>
+
+        <!-- Alerta acionamento externo -->
+        <div id="external-alert-box" class="external-alert hidden"></div>
+
+        <!-- Status Cards: Portao + GPS -->
+        <div class="status-row">
+          <div class="status-col">
+            <div id="gate-status-badge" class="status-tile is-red">
+              <svg viewBox="0 0 64 56" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 24L32 6L58 24"/>
+                <path d="M12 22V50H52V22"/>
+                <rect x="18" y="28" width="28" height="22"/>
+                <line x1="18" y1="35" x2="46" y2="35"/>
+                <line x1="18" y1="42" x2="46" y2="42"/>
+                <path d="M25 20C29 17 35 17 39 20" stroke-width="2.4"/>
+                <path d="M28.5 23.5C30.5 22 33.5 22 35.5 23.5" stroke-width="2.4"/>
+              </svg>
+              <div id="gate-status-text" class="tile-title">PORTÃO<br/>OFFLINE</div>
+            </div>
+            <div id="gate-status-caption" class="status-caption">SEM REDE<br/>ENCONTRADA</div>
+          </div>
+
+          <div class="status-col">
+            <div id="gps-badge" class="status-tile is-green">
+              <svg viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="32" cy="32" r="27" stroke-width="2.5"/>
+                <path d="M32 14C26.5 14 22 18.5 22 24C22 31.5 32 41 32 41C32 41 42 31.5 42 24C42 18.5 37.5 14 32 14Z"/>
+                <circle cx="32" cy="24" r="3.5" fill="#FFFFFF"/>
+                <path d="M16 46L24 42L32 46L40 42L48 46"/>
+              </svg>
+              <div id="gps-text" class="tile-title">GPS<br/>ONLINE</div>
+            </div>
+            <div id="gps-caption" class="status-caption">ÁREA PERMITIDA<br/>4º BPM</div>
+          </div>
+        </div>
+
+        <!-- Controle Deslizante 3D (transborda a caixa branca igual ao layout) -->
+        <div class="slider-outer-wrap">
+          <div class="slider-shell">
+            <div id="slide-track" class="slider-track offline-mode">
+              <div id="slide-knob" class="slider-knob" role="slider" aria-label="Deslize para abrir">
+                <svg width="28" height="24" viewBox="0 0 32 26" fill="none" stroke="#181C24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="12" height="20" rx="2"/>
+                  <rect x="17" y="3" width="12" height="20" rx="2"/>
+                  <line x1="7" y1="6" x2="7" y2="20"/>
+                  <line x1="11" y1="6" x2="11" y2="20"/>
+                  <line x1="21" y1="6" x2="21" y2="20"/>
+                  <line x1="25" y1="6" x2="25" y2="20"/>
+                </svg>
+              </div>
+              <span id="slide-label" class="slider-label">PORTÃO OFFLINE</span>
+            </div>
+          </div>
+          <div id="gate-feedback" class="slider-feedback"></div>
+        </div>
+
+        <!-- Mural de Imagem (Upload feito no Painel ADM) -->
+        <div id="user-notice-board" class="notice-frame">
+          <img id="notice-board-img" class="hidden" alt="Aviso 4º BPM" />
+          <div id="notice-empty-msg" class="notice-placeholder">
+            IMAGEM<br/>FEITO UPLOAD NO<br/>PAINEL ADM
+          </div>
+        </div>
+
+        <!-- Ultimos Acessos -->
+        <div id="admin-history-card" class="history-box">
+          <div class="history-title">ÚLTIMOS ACESSOS</div>
+          <ul id="history-list" class="history-list">
+            <li>CARREGANDO HISTÓRICO...</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-version">App Portão 4º BPM - v1.0 (beta)</div>
+    </section>
+
+    <!-- ==================== TELA 4: PAINEL ADMINISTRADOR ==================== -->
+    <section id="screen-adm" class="screen hidden">
+      <div class="top-outer-bar">
+        <button id="btn-back-main" class="top-outer-link subtle" type="button">← VOLTAR AO PORTÃO</button>
+        <button id="btn-logout-adm" class="top-outer-link subtle" type="button">SAIR</button>
+      </div>
+
+      <div class="glass-card">
+        <!-- Mesmo cabecalho padrao -->
+        <div class="header-grid">
+          <img src="./imagens/brasao.png" alt="4º Batalhão" class="header-crest" />
+          <div class="header-center">
+            <div class="header-title">ACESSO PORTÃO</div>
+            <div id="adm-header-user-name" class="header-welcome">Seja Bem Vindo</div>
+            <div id="adm-header-last-access" class="header-last-access">Último acesso: --/--/----</div>
+          </div>
+          <div class="date-badge">
+            <span class="d-day js-date-day">--</span>
+            <span class="d-mon js-date-mon">---</span>
+            <span class="d-year js-date-year">----</span>
+          </div>
+        </div>
+
+        <h2 class="adm-title">PAINEL ADMINISTRADOR E PROGRAMAÇÃO</h2>
+
+        <!-- Abas do Painel ADM -->
+        <div class="adm-tabs">
+          <button id="btn-tab-adm-users" class="adm-tab-btn active" type="button">Usuários</button>
+          <button id="btn-tab-adm-sched" class="adm-tab-btn" type="button">Horários</button>
+          <button id="btn-tab-adm-notice" class="adm-tab-btn" type="button">Imagem</button>
+          <button id="btn-tab-adm-gps" class="adm-tab-btn" type="button">GPS</button>
+        </div>
+
+        <!-- ABA 1: USUARIOS -->
+        <div id="adm-users-card">
+          <div class="adm-toolbar">
+            <input id="adm-user-search" class="adm-search" type="text" placeholder="Buscar nome, CPF, celular..." />
+            <button id="btn-refresh-users" class="adm-btn-small" type="button">↻ BANCO</button>
+          </div>
+          <div id="adm-users-count" class="adm-count">Carregando usuários...</div>
+          <div id="adm-users-list" class="adm-list-wrap"></div>
+        </div>
+
+        <!-- ABA 2: PROGRAMACAO DE HORARIOS -->
+        <div id="adm-schedules-card" class="hidden">
+          <div id="adm-schedules-list" class="adm-list-wrap"></div>
+          <button id="btn-add-schedule" class="btn-secondary-navy" type="button">+ ADICIONAR HORÁRIO</button>
+        </div>
+
+        <!-- ABA 3: UPLOAD DE IMAGEM DO MURAL -->
+        <div id="adm-notice-card" class="hidden">
+          <div class="notice-frame" style="margin-bottom:10px;">
+            <img id="adm-notice-preview" class="hidden" alt="Prévia do aviso" />
+            <div id="adm-notice-empty" class="notice-placeholder" style="font-size:0.78rem;">
+              NENHUMA IMAGEM SELECIONADA
+            </div>
+          </div>
+          <input id="notice-file-input" type="file" accept="image/*" class="hidden" />
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <button id="btn-attach-notice" class="btn-secondary-navy" style="margin-bottom:0; flex:1;" type="button">
+              ESCOLHER IMAGEM
+            </button>
+            <button id="btn-remove-notice" class="btn-mini btn-mini-red hidden" style="padding:0 14px; border-radius:12px;" type="button">
+              REMOVER
+            </button>
+          </div>
+          <div style="font-size:0.7rem; color:var(--muted); text-align:center; margin-bottom:8px;">
+            A imagem escolhida aparece automaticamente na caixa principal do aplicativo.
+          </div>
+        </div>
+
+        <!-- ABA 4: CONFIGURACAO GPS -->
+        <div id="adm-gps-card" class="hidden">
+          <div class="field-bar">
+            <label for="cfg-lat">LATITUDE</label>
+            <input id="cfg-lat" type="text" placeholder="-23.4249097" />
+          </div>
+          <div class="field-bar">
+            <label for="cfg-lon">LONGITUDE</label>
+            <input id="cfg-lon" type="text" placeholder="-51.9075267" />
+          </div>
+          <div class="field-bar">
+            <label for="cfg-radius">RAIO (M)</label>
+            <input id="cfg-radius" type="number" placeholder="250" />
+          </div>
+          <button id="btn-save-gps" class="btn-secondary-navy" type="button">SALVAR CONFIGURAÇÃO GPS</button>
+        </div>
+
+        <button id="btn-save-adm" class="btn-save-adm" type="button">SALVAR ALTERAÇÕES NO BANCO</button>
+        <div id="adm-saved-toast" class="adm-toast hidden"></div>
+      </div>
+
+      <div class="footer-version">App Portão 4º BPM - v1.0 (beta)</div>
+    </section>
   </div>
 
-  <button id="btn" class="main" onclick="enviarComandoUnico()">ACENDER 10s</button>
-  <div id="msg">Pronto</div>
+  <!-- Banner de Instalacao no Launcher do Celular -->
+  <div id="install-banner" class="install-banner hidden">
+    <img src="./imagens/icon-192.png" alt="4º BPM" />
+    <div id="install-banner-msg" class="install-banner-text">
+      <strong>Instalar Portão 4º BPM</strong><br />
+      Adicione o atalho na tela inicial do seu celular para acesso rápido.
+    </div>
+    <div class="install-banner-actions">
+      <button id="btn-confirm-install" class="btn-install-now" type="button">INSTALAR</button>
+      <button id="btn-dismiss-install" class="btn-install-close" type="button">Agora não</button>
+    </div>
+  </div>
 
   <script>
-    const TOPICO_CMD  = 'k2w-led-98f4a2c1';
-    const TOPICO_PING = 'k2w-led-98f4a2c1-ping';
-    const TOPICO_ACK  = 'k2w-led-98f4a2c1-ack';
+    // ================= ESTADO E INFRAESTRUTURA (INTACTOS) =================
+    const STORAGE_KEY = "portao_4bpm_state_supabase_v1";
+    const DAYS_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const MONTHS_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+    const MASTER_CPF = "05455478907";
+    const ESP_ONLINE_TIMEOUT_MS = 18000;
+    const REQUIRE_ESP_ONLINE = true;
 
-    const badge = document.getElementById('badge');
-    const meta  = document.getElementById('meta');
-    const btn   = document.getElementById('btn');
-    const msg   = document.getElementById('msg');
+    const defaultState = {
+      apiUrl: "/api/portao",
+      gateLat: "-23.4249097",
+      gateLon: "-51.9075267",
+      gateRadius: 250,
+      currentUser: null,
+      lastLoginAt: "",
+      greenUntil: 0,
+      espOnline: false,
+      espSsid: "",
+      lastEspSeen: 0,
+      users: [
+        {
+          id: "227",
+          postoGrad: "Soldado",
+          nome: "Sd. Kleber",
+          nomeGuerra: "Sd. Kleber",
+          nomeCompleto: "KLEBER WILLIAM GOMES DE ALMEIDA",
+          cpf: MASTER_CPF,
+          celular: "44920000905",
+          senha: "05455",
+          status: "ATIVO",
+          isAdmin: true,
+          isMaster: true,
+          role: "ADM_MASTER",
+          bioId: ""
+        }
+      ],
+      history: [],
+      noticeImage: "",
+      schedules: [
+        { hora: "06:30", ativo: true, dias: [false, true, true, true, true, false, false] },
+        { hora: "12:00", ativo: true, dias: [false, true, true, true, true, false, false] },
+        { hora: "18:00", ativo: true, dias: [false, true, true, true, true, false, false] },
+        { hora: "22:00", ativo: false, dias: [false, false, false, false, false, false, false] }
+      ]
+    };
 
-    let ultimoPingMs = 0;
-    let infoRede = '---';
-    let infoIp = '---';
-    let infoAck = '---';
-    let countdownLed = null;
+    let appState = Object.assign({}, defaultState, JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {});
+    appState.apiUrl = "/api/portao";
+    let tempRegBioId = "";
+    let gpsAllowed = true;
+    let currentCoords = null;
+    let currentDistMeters = null;
+    let espHeartbeatTimer = null;
 
-    async function postTopico(topico, corpo) {
-      const url = `https://ntfy.sh/${topico}`;
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function updateCalendarBadges() {
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, "0");
+      const mon = MONTHS_PT[now.getMonth()];
+      const year = String(now.getFullYear());
+      document.querySelectorAll(".js-date-day").forEach(el => el.textContent = day);
+      document.querySelectorAll(".js-date-mon").forEach(el => el.textContent = mon);
+      document.querySelectorAll(".js-date-year").forEach(el => el.textContent = year);
+    }
+
+    function formatDateTimeNow() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${dd}/${mo}/${yyyy} às ${hh}h${mm}`;
+    }
+
+    // ================= PERFIS DE ACESSO =================
+    function normalizeCPF(val) {
+      return String(val || "").replace(/\D/g, "");
+    }
+
+    function normalizePhone(val) {
+      let digits = String(val || "").replace(/\D/g, "");
+      if (digits.length === 12 && digits.startsWith("0")) digits = digits.slice(1);
+      if (digits.length === 8 && ["7", "8", "9"].includes(digits[0])) digits = "449" + digits;
+      else if (digits.length === 9 && digits[0] === "9") digits = "44" + digits;
+      else if (digits.length === 10) {
+        const ddd = digits.slice(0, 2);
+        const local = digits.slice(2);
+        if (["7", "8", "9"].includes(local[0])) digits = ddd + "9" + local;
+      }
+      return digits;
+    }
+
+    function normalizeName(val) {
+      return String(val || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getCurrentUserRole() {
+      if (!appState.currentUser) return "USER";
+      const cpf = normalizeCPF(appState.currentUser.cpf || appState.currentUser.rg);
+      if (cpf === MASTER_CPF) return "ADM_MASTER";
+      if (Boolean(appState.currentUser.isAdmin) || appState.currentUser.role === "ADM") return "ADM";
+      return "USER";
+    }
+
+    function isMasterUser() {
+      return getCurrentUserRole() === "ADM_MASTER";
+    }
+
+    function isAnyAdminUser() {
+      const role = getCurrentUserRole();
+      return role === "ADM_MASTER" || role === "ADM";
+    }
+
+    // ================= CHAMADA API VERCEL + SUPABASE (INTACTA) =================
+    async function callBackend(action, payload = {}) {
+      if (!appState.apiUrl) return null;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const r = await fetch(url, { method: 'POST', body: corpo });
-        if (r.ok) return true;
-      } catch (_) {}
-      if (navigator.sendBeacon && navigator.sendBeacon(url, corpo)) return true;
+        const encoded = encodeURIComponent(JSON.stringify({ action, ...payload }));
+        const getUrl = `${appState.apiUrl}?action=${encodeURIComponent(action)}&payload=${encoded}&t=${Date.now()}`;
+        const res = await fetch(getUrl, {
+          method: "GET",
+          mode: "cors",
+          redirect: "follow",
+          cache: "no-store",
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        const text = await res.text();
+        try {
+          return JSON.parse(text);
+        } catch (_) {
+          return { ok: false, message: "HTTP " + res.status + " — Resposta inválida da API." };
+        }
+      } catch (err) {
+        clearTimeout(timer);
+        return { ok: false, message: "Erro de rede: " + (err.message || "sem conexão") };
+      }
+    }
+
+    // ================= NAVEGACAO =================
+    function showScreen(id) {
+      ["screen-login", "screen-register", "screen-main", "screen-adm"].forEach(s => {
+        document.getElementById(s).classList.toggle("hidden", s !== id);
+      });
+      updateCalendarBadges();
+      if (id === "screen-main") {
+        checkGPS();
+        renderMain();
+      }
+      if (id === "screen-adm") {
+        renderAdm();
+      }
+    }
+
+    document.querySelectorAll(".toggle-pass").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const inp = document.getElementById(btn.dataset.target);
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+    });
+
+    function enforceDigitsOnly(inputEl) {
+      if (!inputEl) return;
+      inputEl.addEventListener("input", () => {
+        const cleaned = inputEl.value.replace(/\D/g, "");
+        if (inputEl.value !== cleaned) inputEl.value = cleaned;
+      });
+    }
+
+    enforceDigitsOnly(document.getElementById("login-usuario"));
+    enforceDigitsOnly(document.getElementById("reg-cpf"));
+    enforceDigitsOnly(document.getElementById("reg-celular"));
+    enforceDigitsOnly(document.getElementById("reg-celular2"));
+
+    // ================= WEBAUTHN / BIOMETRIA =================
+    async function registerBiometric(nomeUsuario) {
+      if (!window.PublicKeyCredential) {
+        alert("Este navegador não suporta biometria WebAuthn. Use sua senha.");
+        return "bio_fallback_" + Date.now();
+      }
       try {
-        await fetch(url, { method: 'POST', mode: 'no-cors', body: corpo });
-        return true;
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const userId = new TextEncoder().encode(nomeUsuario + "_" + Date.now());
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: "Portão 4º Batalhão" },
+            user: { id: userId, name: nomeUsuario, displayName: nomeUsuario },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+            authenticatorSelection: {
+              authenticatorAttachment: "platform",
+              userVerification: "required",
+              residentKey: "preferred"
+            },
+            timeout: 60000
+          }
+        });
+        return cred.id;
+      } catch (err) {
+        alert("Não foi possível ler a digital neste aparelho. Use CPF e Senha.");
+        return "";
+      }
+    }
+
+    async function authenticateBiometric() {
+      if (!window.PublicKeyCredential) return false;
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const assertion = await navigator.credentials.get({
+          publicKey: { challenge, userVerification: "required", timeout: 60000 }
+        });
+        return assertion ? assertion.id : false;
       } catch (_) {
         return false;
       }
     }
 
-    function extrairUltimaMensagem(texto) {
-      const linhas = texto.trim().split('\n').filter(Boolean);
-      for (let i = linhas.length - 1; i >= 0; i--) {
-        try {
-          const obj = JSON.parse(linhas[i]);
-          if (obj && typeof obj.message === 'string') return obj;
-        } catch (_) {}
+    // ================= LOGIN =================
+    document.getElementById("btn-bio-hero").addEventListener("click", async () => {
+      const bioId = await authenticateBiometric();
+      if (!bioId) {
+        alert("Digital não lida ou não cadastrada neste aparelho. Entre com CPF e Senha ou cadastre sua digital.");
+        return;
       }
-      return null;
-    }
-
-    async function checarCanais() {
-      try {
-        const rPing = await fetch(`https://ntfy.sh/${TOPICO_PING}/json?poll=1&since=60s`, { cache: 'no-store' });
-        if (rPing.ok) {
-          const obj = extrairUltimaMensagem(await rPing.text());
-          if (obj && obj.message.startsWith('ONLINE')) {
-            ultimoPingMs = Date.now();
-            const partes = obj.message.split('|');
-            infoRede = partes[1] || infoRede;
-            infoIp   = partes[2] || infoIp;
-          }
-        }
-      } catch (_) {}
-
-      try {
-        const rAck = await fetch(`https://ntfy.sh/${TOPICO_ACK}/json?poll=1&since=2m`, { cache: 'no-store' });
-        if (rAck.ok) {
-          const obj = extrairUltimaMensagem(await rAck.text());
-          if (obj && obj.message) infoAck = obj.message;
-        }
-      } catch (_) {}
-
-      atualizarTela();
-    }
-
-    function atualizarTela() {
-      const seg = ultimoPingMs ? Math.floor((Date.now() - ultimoPingMs) / 1000) : 999;
-      if (seg <= 45) {
-        badge.className = 'badge ok';
-        badge.textContent = `ONLINE (ping ha ${seg}s)`;
+      const resp = await callBackend("loginBio", { bioId });
+      if (resp && resp.ok) {
+        appState.currentUser = resp.user;
+        appState.lastLoginAt = formatDateTimeNow();
+        if (resp.history) appState.history = resp.history;
+        saveLocal();
+        showScreen("screen-main");
       } else {
-        badge.className = 'badge';
-        badge.textContent = ultimoPingMs ? `SEM SINAL (${seg}s)` : 'OFFLINE — aguardando Wemos';
+        alert(resp?.message || "Digital não autorizada ou pendente.");
       }
-      meta.textContent = `Rede: ${infoRede} | IP: ${infoIp} | ACK: ${infoAck}`;
-    }
+    });
 
-    async function enviarPingTeste() {
-      msg.textContent = 'Enviando PING...';
-      const ok = await postTopico(TOPICO_CMD, 'ping');
-      msg.textContent = ok ? 'PING enviado — aguarde ACK' : 'Falha ao enviar PING';
-    }
+    document.getElementById("btn-login-pass").addEventListener("click", async () => {
+      const btnLogin = document.getElementById("btn-login-pass");
+      const rawUser = document.getElementById("login-usuario").value.trim();
+      const senha = document.getElementById("login-senha").value.trim();
 
-    async function enviarComandoUnico() {
-      clearInterval(countdownLed);
-      btn.disabled = true;
-      btn.classList.add('on');
-      msg.textContent = 'Enviando comando unico...';
-
-      const ok = await postTopico(TOPICO_CMD, 'led10');
-      if (!ok) {
-        msg.textContent = 'Falha ao enviar comando';
-        btn.classList.remove('on');
-        btn.disabled = false;
+      if (!rawUser || /\D/.test(rawUser)) {
+        alert("Digite seu CPF ou Celular (somente números).");
+        return;
+      }
+      if (!senha) {
+        alert("Digite sua senha (padrão: 5 primeiros dígitos do CPF).");
         return;
       }
 
-      let restLed = 10;
-      btn.textContent = `${restLed}s`;
-      msg.textContent = 'Comando enviado — aguardando LED 10s';
-      countdownLed = setInterval(() => {
-        restLed -= 1;
-        if (restLed <= 0) {
-          clearInterval(countdownLed);
-          btn.classList.remove('on');
-          btn.textContent = 'ACENDER 10s';
-          btn.disabled = false;
-          msg.textContent = 'Pronto';
+      btnLogin.disabled = true;
+      const origTxt = btnLogin.textContent;
+      btnLogin.textContent = "ENTRANDO...";
+      try {
+        const resp = await callBackend("login", {
+          usuario: rawUser,
+          cpf: rawUser,
+          celular: normalizePhone(rawUser),
+          senha
+        });
+        if (resp && resp.ok) {
+          appState.currentUser = resp.user;
+          appState.lastLoginAt = formatDateTimeNow();
+          if (resp.history) appState.history = resp.history;
+          saveLocal();
+          showScreen("screen-main");
         } else {
-          btn.textContent = `${restLed}s`;
+          alert(resp?.message || "Usuário ou senha incorretos.");
         }
-      }, 1000);
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = origTxt;
+      }
+    });
+
+    // ================= CADASTRO =================
+    document.getElementById("btn-go-register").addEventListener("click", () => {
+      tempRegBioId = "";
+      document.getElementById("reg-bio-label").textContent = "CADASTRAR DIGITAL";
+      document.getElementById("register-pending-box").classList.add("hidden");
+      showScreen("screen-register");
+    });
+
+    document.getElementById("btn-back-login").addEventListener("click", () => showScreen("screen-login"));
+
+    document.getElementById("btn-reg-bio").addEventListener("click", async () => {
+      const nome = document.getElementById("reg-nome-guerra").value.trim() ||
+                   document.getElementById("reg-nome-completo").value.trim() || "Militar";
+      const id = await registerBiometric(nome);
+      if (id) {
+        tempRegBioId = id;
+        document.getElementById("reg-bio-label").textContent = "DIGITAL CADASTRADA ✓";
+      }
+    });
+
+    document.getElementById("btn-submit-register").addEventListener("click", async () => {
+      const graduacao = document.getElementById("reg-graduacao").value.trim();
+      const nomeCompleto = document.getElementById("reg-nome-completo").value.trim();
+      const nomeGuerra = document.getElementById("reg-nome-guerra").value.trim();
+      const cpfRaw = document.getElementById("reg-cpf").value.trim();
+      const cel1Raw = document.getElementById("reg-celular").value.trim();
+      const cel2Raw = document.getElementById("reg-celular2").value.trim();
+      let senha = document.getElementById("reg-senha").value.trim();
+
+      if (!graduacao) return alert("Selecione o Posto / Graduação.");
+      if (!nomeCompleto) return alert("Preencha o Nome Completo.");
+      if (!cpfRaw || cpfRaw.length !== 11) return alert("Informe o CPF com 11 números.");
+      if (!cel1Raw || cel1Raw.length < 10) return alert("Informe o Celular Principal com DDD.");
+      if (!senha) senha = cpfRaw.slice(0, 5);
+
+      const displayNome = nomeGuerra || nomeCompleto;
+      const box = document.getElementById("register-pending-box");
+      const btnReg = document.getElementById("btn-submit-register");
+      btnReg.disabled = true;
+      btnReg.textContent = "ENVIANDO...";
+      try {
+        const resp = await callBackend("register", {
+          postoGrad: graduacao,
+          nomeCompleto,
+          nomeGuerra,
+          nome: displayNome,
+          cpf: cpfRaw,
+          celular: cel1Raw,
+          celular2: cel2Raw,
+          cleanCel1: normalizePhone(cel1Raw),
+          cleanCel2: normalizePhone(cel2Raw),
+          senha,
+          bioId: tempRegBioId
+        });
+        if (resp && resp.ok) {
+          if (resp.autoApproved && resp.user) {
+            appState.currentUser = resp.user;
+            appState.lastLoginAt = formatDateTimeNow();
+            if (resp.history) appState.history = resp.history;
+            saveLocal();
+            box.style.background = "#DCFCE7";
+            box.style.borderColor = "#16A34A";
+            box.style.color = "#14532D";
+            box.innerHTML = `<strong>Cadastro aprovado automaticamente!</strong> Entrando...`;
+            box.classList.remove("hidden");
+            setTimeout(() => showScreen("screen-main"), 1000);
+          } else {
+            box.style.background = "#FEF3C7";
+            box.style.borderColor = "#D97706";
+            box.style.color = "#78350F";
+            box.innerHTML = `<strong>Cadastro enviado (PENDENTE).</strong> Aguarde liberação do administrador.`;
+            box.classList.remove("hidden");
+          }
+        } else {
+          alert(resp?.message || "Erro ao enviar cadastro.");
+        }
+      } finally {
+        btnReg.disabled = false;
+        btnReg.textContent = "ENVIAR CADASTRO";
+      }
+    });
+
+    // ================= GPS =================
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    checarCanais();
-    setInterval(checarCanais, 15000);
-    setInterval(atualizarTela, 1000);
+    function updateGpsUI() {
+      const badge = document.getElementById("gps-badge");
+      const gpsText = document.getElementById("gps-text");
+      const gpsCaption = document.getElementById("gps-caption");
+      if (!badge || !gpsText || !gpsCaption) return;
+
+      const master = isMasterUser();
+      if (gpsAllowed) {
+        badge.className = "status-tile is-green";
+        gpsText.innerHTML = "GPS<br/>ONLINE";
+        if (master && currentDistMeters !== null && currentDistMeters > Number(appState.gateRadius || 0)) {
+          gpsCaption.innerHTML = `REMOTO MASTER<br/>(${Math.round(currentDistMeters)}m) 4º BPM`;
+        } else {
+          gpsCaption.innerHTML = "ÁREA PERMITIDA<br/>4º BPM";
+        }
+      } else {
+        badge.className = "status-tile is-red";
+        gpsText.innerHTML = "GPS<br/>FORA";
+        gpsCaption.innerHTML = currentDistMeters !== null
+          ? `ÁREA NÃO PERMITIDA<br/>4º BPM (${Math.round(currentDistMeters)}m)`
+          : "ÁREA NÃO PERMITIDA<br/>4º BPM";
+      }
+    }
+
+    function checkGPS() {
+      const master = isMasterUser();
+      currentDistMeters = null;
+
+      if (!("geolocation" in navigator)) {
+        gpsAllowed = master || Number(appState.gateRadius || 0) === 0;
+        updateGpsUI();
+        updateGateAvailabilityUI();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          currentCoords = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            acc: pos.coords.accuracy
+          };
+          const radius = Number(appState.gateRadius || 0);
+          if (radius > 0 && appState.gateLat && appState.gateLon) {
+            const dist = calcDistanceMeters(
+              currentCoords.lat, currentCoords.lon,
+              Number(String(appState.gateLat).replace(",", ".")),
+              Number(String(appState.gateLon).replace(",", "."))
+            );
+            currentDistMeters = dist;
+            gpsAllowed = (dist <= radius) || master;
+          } else {
+            gpsAllowed = true;
+          }
+          updateGpsUI();
+          updateGateAvailabilityUI();
+        },
+        () => {
+          gpsAllowed = master || Number(appState.gateRadius || 0) === 0;
+          updateGpsUI();
+          updateGateAvailabilityUI();
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && !document.getElementById("screen-main").classList.contains("hidden")) {
+        checkGPS();
+        checkEspOnlineStatus();
+      }
+    });
+
+    // ================= HEARTBEAT ESP & STATUS =================
+    function isEspActuallyOnline() {
+      if (!REQUIRE_ESP_ONLINE) return true;
+      return Boolean(appState.espOnline && (Date.now() - Number(appState.lastEspSeen || 0) <= ESP_ONLINE_TIMEOUT_MS));
+    }
+
+    async function checkEspOnlineStatus() {
+      if (appState.currentUser) {
+        callBackend("appHeartbeat", { nome: appState.currentUser.nome }).catch(() => {});
+      }
+      try {
+        const res = await fetch(`${appState.apiUrl}?action=espStatus&t=${Date.now()}`, { method: "GET", cache: "no-store" });
+        const data = await res.json();
+        if (data && data.ok) {
+          if (data.online === true) {
+            appState.espOnline = true;
+            appState.espSsid = data.ssid || data.wifi || appState.espSsid || "";
+            appState.lastEspSeen = Date.now();
+          } else {
+            appState.espOnline = false;
+          }
+          if (Array.isArray(data.history)) {
+            appState.history = data.history.slice(0, 10);
+            renderHistoryList();
+          }
+          const extBox = document.getElementById("external-alert-box");
+          if (extBox) {
+            if (data.externalRecent === true) {
+              extBox.textContent = "⚠️ PORTÃO ACIONADO EXTERNAMENTE (" + (data.lastExternalLabel || "Controle/Botão") + ")";
+              extBox.classList.remove("hidden");
+            } else {
+              extBox.classList.add("hidden");
+            }
+          }
+        } else {
+          appState.espOnline = false;
+        }
+      } catch (_) {
+        appState.espOnline = false;
+      }
+      saveLocal();
+      updateGateAvailabilityUI();
+    }
+
+    function startEspHeartbeatLoop() {
+      stopEspHeartbeatLoop();
+      checkEspOnlineStatus();
+      espHeartbeatTimer = setInterval(() => {
+        if (!document.getElementById("screen-main").classList.contains("hidden")) {
+          checkEspOnlineStatus();
+        }
+      }, 4000);
+    }
+
+    function stopEspHeartbeatLoop() {
+      if (espHeartbeatTimer) {
+        clearInterval(espHeartbeatTimer);
+        espHeartbeatTimer = null;
+      }
+    }
+
+    const track = document.getElementById("slide-track");
+    const knob = document.getElementById("slide-knob");
+    const slideLabel = document.getElementById("slide-label");
+    let dragging = false;
+    let startX = 0;
+
+    function getMaxSlide() {
+      return Math.max(0, track.clientWidth - knob.clientWidth - 6);
+    }
+
+    function updateGateAvailabilityUI() {
+      const gateBadge = document.getElementById("gate-status-badge");
+      const gateText = document.getElementById("gate-status-text");
+      const gateCaption = document.getElementById("gate-status-caption");
+      const fb = document.getElementById("gate-feedback");
+
+      const realOnline = isEspActuallyOnline();
+      const redeNome = String(appState.espSsid || "").trim();
+      const canOpenByGps = isMasterUser() || gpsAllowed;
+
+      if (realOnline) {
+        gateBadge.className = "status-tile is-green";
+        gateText.innerHTML = "PORTÃO<br/>ONLINE";
+        gateCaption.innerHTML = redeNome ? `WI-FI<br/>"${redeNome}"` : `WI-FI<br/>CONECTADO`;
+      } else {
+        gateBadge.className = "status-tile is-red";
+        gateText.innerHTML = "PORTÃO<br/>OFFLINE";
+        gateCaption.innerHTML = "SEM REDE<br/>ENCONTRADA";
+      }
+
+      updateGpsUI();
+
+      const rem = Math.ceil((appState.greenUntil - Date.now()) / 1000);
+      if (rem > 0) {
+        track.classList.remove("offline-mode");
+        track.classList.add("active-green");
+        knob.style.left = (getMaxSlide() + 3) + "px";
+        slideLabel.textContent = `PORTÃO ACIONADO (${rem}s)`;
+        return;
+      }
+
+      track.classList.remove("active-green");
+
+      if (!realOnline) {
+        track.classList.add("offline-mode");
+        if (!dragging) knob.style.left = "3px";
+        slideLabel.textContent = "PORTÃO OFFLINE";
+        if (fb && !fb.dataset.locked) fb.textContent = "";
+      } else if (!canOpenByGps) {
+        track.classList.add("offline-mode");
+        if (!dragging) knob.style.left = "3px";
+        slideLabel.textContent = "GPS FORA DA ÁREA";
+        if (fb && !fb.dataset.locked) fb.textContent = "";
+      } else {
+        track.classList.remove("offline-mode");
+        if (!dragging) knob.style.left = "3px";
+        slideLabel.textContent = "DESLIZE PARA ABRIR >>";
+        if (fb && !fb.dataset.locked) fb.textContent = "";
+      }
+    }
+
+    // ================= SLIDE INTERATIVO =================
+    function onDragStart(clientX) {
+      if (!isEspActuallyOnline()) return;
+      if (!isMasterUser() && !gpsAllowed) return;
+      if (Date.now() < appState.greenUntil) return;
+      dragging = true;
+      startX = clientX - knob.offsetLeft;
+      knob.style.transition = "none";
+    }
+
+    function onDragMove(clientX) {
+      if (!dragging) return;
+      const max = getMaxSlide();
+      let x = clientX - startX;
+      if (x < 3) x = 3;
+      if (x > max + 3) x = max + 3;
+      knob.style.left = x + "px";
+    }
+
+    async function onDragEnd() {
+      if (!dragging) return;
+      dragging = false;
+      const max = getMaxSlide();
+      const currentLeft = knob.offsetLeft;
+      knob.style.transition = "left 0.25s ease";
+
+      if (currentLeft >= max * 0.72) {
+        if (!isEspActuallyOnline()) {
+          knob.style.left = "3px";
+          updateGateAvailabilityUI();
+          return;
+        }
+        if (!isMasterUser() && !gpsAllowed) {
+          alert("Você está fora da área permitida pelo GPS.");
+          knob.style.left = "3px";
+          return;
+        }
+        knob.style.left = (max + 3) + "px";
+        await triggerGateOpen();
+      } else {
+        knob.style.left = "3px";
+      }
+    }
+
+    knob.addEventListener("mousedown", e => onDragStart(e.clientX));
+    window.addEventListener("mousemove", e => onDragMove(e.clientX));
+    window.addEventListener("mouseup", onDragEnd);
+    knob.addEventListener("touchstart", e => onDragStart(e.touches[0].clientX), { passive: true });
+    window.addEventListener("touchmove", e => onDragMove(e.touches[0].clientX), { passive: true });
+    window.addEventListener("touchend", onDragEnd);
+
+    function formatNowLog(nome) {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      return `${nome} - ${hh}:${mm} (${dd}/${mo})`;
+    }
+
+    async function triggerGateOpen() {
+      appState.greenUntil = Date.now() + 42000;
+      const logEntry = formatNowLog(appState.currentUser.nome);
+      if (!Array.isArray(appState.history)) appState.history = [];
+      appState.history.unshift(logEntry);
+      appState.history = appState.history.slice(0, 10);
+      saveLocal();
+      renderHistoryList();
+      updateGateAvailabilityUI();
+
+      const fb = document.getElementById("gate-feedback");
+      fb.dataset.locked = "1";
+      fb.textContent = "Enviando comando ao portão...";
+
+      const resp = await callBackend("openGate", {
+        userId: appState.currentUser.id,
+        nome: appState.currentUser.nome,
+        cpf: appState.currentUser.cpf || appState.currentUser.rg,
+        coords: currentCoords
+      });
+
+      if (resp && resp.ok) {
+        if (Array.isArray(resp.history) && resp.history.length > 0) {
+          appState.history = [logEntry, ...resp.history.filter(x => x && x !== logEntry)].slice(0, 10);
+          saveLocal();
+          renderHistoryList();
+        }
+        fb.textContent = "Comando enviado com sucesso!";
+      } else {
+        fb.textContent = "Aviso servidor: " + (resp?.message || "sem resposta");
+      }
+      setTimeout(() => {
+        delete fb.dataset.locked;
+        fb.textContent = "";
+      }, 5000);
+    }
+
+    setInterval(updateGateAvailabilityUI, 500);
+
+    // ================= RENDER PRINCIPAL & MURAL =================
+    function renderNoticeBoard() {
+      const src = String(appState.noticeImage || "").trim();
+      const mainImg = document.getElementById("notice-board-img");
+      const mainEmpty = document.getElementById("notice-empty-msg");
+      const admImg = document.getElementById("adm-notice-preview");
+      const admEmpty = document.getElementById("adm-notice-empty");
+      const btnRem = document.getElementById("btn-remove-notice");
+
+      if (src) {
+        mainImg.src = src;
+        mainImg.classList.remove("hidden");
+        mainEmpty.classList.add("hidden");
+        if (admImg) { admImg.src = src; admImg.classList.remove("hidden"); }
+        if (admEmpty) admEmpty.classList.add("hidden");
+        if (btnRem) btnRem.classList.remove("hidden");
+      } else {
+        mainImg.removeAttribute("src");
+        mainImg.classList.add("hidden");
+        mainEmpty.classList.remove("hidden");
+        if (admImg) { admImg.removeAttribute("src"); admImg.classList.add("hidden"); }
+        if (admEmpty) admEmpty.classList.remove("hidden");
+        if (btnRem) btnRem.classList.add("hidden");
+      }
+    }
+
+    function renderHistoryList() {
+      const ul = document.getElementById("history-list");
+      if (!ul) return;
+      const list = Array.isArray(appState.history) ? appState.history.slice(0, 6) : [];
+      ul.innerHTML = list.length
+        ? list.map(item => `<li>${item}</li>`).join("")
+        : `<li>NENHUM ACESSO REGISTRADO AINDA</li>`;
+    }
+
+    function getWelcomeText() {
+      if (!appState.currentUser) return "Seja Bem Vindo";
+      const posto = String(appState.currentUser.postoGrad || "").trim();
+      const nome = String(appState.currentUser.nomeGuerra || appState.currentUser.nome || "").trim();
+      if (posto && !nome.toLowerCase().startsWith(posto.toLowerCase().slice(0, 3))) {
+        return `Seja Bem Vindo ${posto} ${nome}`;
+      }
+      return `Seja Bem Vindo ${nome}`;
+    }
+
+    function renderMain() {
+      if (!appState.currentUser) return;
+      const isAdmin = isAnyAdminUser();
+      const welcome = getWelcomeText();
+      const lastAcc = `Último acesso: ${appState.lastLoginAt || formatDateTimeNow()}`;
+
+      document.getElementById("header-user-name").textContent = welcome;
+      document.getElementById("header-last-access").textContent = lastAcc;
+      document.getElementById("adm-header-user-name").textContent = welcome;
+      document.getElementById("adm-header-last-access").textContent = lastAcc;
+
+      document.getElementById("btn-open-adm").classList.toggle("hidden", !isAdmin);
+      document.getElementById("admin-history-card").classList.toggle("hidden", !isAdmin);
+
+      renderHistoryList();
+      renderNoticeBoard();
+      updateGateAvailabilityUI();
+      startEspHeartbeatLoop();
+    }
+
+    function doLogout() {
+      stopEspHeartbeatLoop();
+      appState.currentUser = null;
+      saveLocal();
+      showScreen("screen-login");
+    }
+
+    document.getElementById("btn-logout").addEventListener("click", doLogout);
+    document.getElementById("btn-logout-adm").addEventListener("click", doLogout);
+
+    // ================= UPLOAD IMAGEM MURAL =================
+    document.getElementById("btn-attach-notice").addEventListener("click", () => {
+      document.getElementById("notice-file-input").click();
+    });
+
+    document.getElementById("notice-file-input").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const maxW = 900;
+          let targetW = tempImg.width || maxW;
+          let targetH = tempImg.height || maxW;
+          if (targetW > maxW) {
+            targetH = Math.round((targetH * maxW) / targetW);
+            targetW = maxW;
+          }
+          if (targetH > targetW * 2) targetH = targetW * 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          canvas.getContext("2d").drawImage(tempImg, 0, 0, targetW, targetH);
+          appState.noticeImage = canvas.toDataURL("image/jpeg", 0.85);
+          saveLocal();
+          renderNoticeBoard();
+        };
+        tempImg.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btn-remove-notice").addEventListener("click", () => {
+      appState.noticeImage = "";
+      saveLocal();
+      renderNoticeBoard();
+    });
+
+    // ================= PAINEL ADM =================
+    let lastDbSyncError = "";
+    let activeAdmTab = "users";
+
+    function setAdmTab(tab) {
+      activeAdmTab = tab;
+      const tabs = {
+        users: ["btn-tab-adm-users", "adm-users-card"],
+        schedules: ["btn-tab-adm-sched", "adm-schedules-card"],
+        notice: ["btn-tab-adm-notice", "adm-notice-card"],
+        gps: ["btn-tab-adm-gps", "adm-gps-card"]
+      };
+      Object.entries(tabs).forEach(([key, [btnId, cardId]]) => {
+        document.getElementById(btnId).classList.toggle("active", key === tab);
+        document.getElementById(cardId).classList.toggle("hidden", key !== tab);
+      });
+      if (tab === "gps") {
+        document.getElementById("cfg-lat").value = appState.gateLat || "";
+        document.getElementById("cfg-lon").value = appState.gateLon || "";
+        document.getElementById("cfg-radius").value = appState.gateRadius ?? 250;
+      }
+    }
+
+    document.getElementById("btn-tab-adm-users").addEventListener("click", () => setAdmTab("users"));
+    document.getElementById("btn-tab-adm-sched").addEventListener("click", () => setAdmTab("schedules"));
+    document.getElementById("btn-tab-adm-notice").addEventListener("click", () => setAdmTab("notice"));
+    document.getElementById("btn-tab-adm-gps").addEventListener("click", () => setAdmTab("gps"));
+
+    document.getElementById("btn-save-gps").addEventListener("click", () => {
+      appState.gateLat = document.getElementById("cfg-lat").value.trim();
+      appState.gateLon = document.getElementById("cfg-lon").value.trim();
+      appState.gateRadius = Number(document.getElementById("cfg-radius").value || 0);
+      saveLocal();
+      checkGPS();
+      alert("Configurações de GPS salvas!");
+    });
+
+    async function syncAllAdminDatabase(statusEl) {
+      lastDbSyncError = "";
+      if (statusEl) statusEl.textContent = "Carregando banco de usuários...";
+      const resp = await callBackend("getAdminData", {
+        cpf: (appState.currentUser && (appState.currentUser.cpf || appState.currentUser.rg)) || MASTER_CPF,
+        fetchAll: true
+      });
+      if (resp && resp.ok && Array.isArray(resp.users)) {
+        appState.users = resp.users;
+        if (Array.isArray(resp.schedules) && resp.schedules.length > 0) appState.schedules = resp.schedules;
+        saveLocal();
+        return true;
+      }
+      lastDbSyncError = (resp && resp.message) ? resp.message : "Erro ao sincronizar banco.";
+      return false;
+    }
+
+    document.getElementById("btn-open-adm").addEventListener("click", async () => {
+      const searchInput = document.getElementById("adm-user-search");
+      if (searchInput) searchInput.value = "";
+      showScreen("screen-adm");
+      await syncAllAdminDatabase(document.getElementById("adm-users-count"));
+      renderAdm();
+    });
+
+    document.getElementById("btn-refresh-users").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-refresh-users");
+      btn.disabled = true;
+      btn.textContent = "...";
+      try {
+        await syncAllAdminDatabase(document.getElementById("adm-users-count"));
+        renderAdm();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻ BANCO";
+      }
+    });
+
+    document.getElementById("adm-user-search").addEventListener("input", () => renderAdm());
+    document.getElementById("btn-back-main").addEventListener("click", () => showScreen("screen-main"));
+
+    document.getElementById("btn-add-schedule").addEventListener("click", () => {
+      if (!Array.isArray(appState.schedules)) appState.schedules = [];
+      appState.schedules.push({ hora: "08:00", ativo: true, dias: [false, true, true, true, true, true, false] });
+      renderAdm();
+    });
+
+    function fmtMissing(val) {
+      const s = String(val || "").trim();
+      if (!s || s === "(Pré-cadastro)") return `<span style="color:#B45309; font-style:italic;">não informado</span>`;
+      return s;
+    }
+
+    function getUserPriorityRank(u) {
+      const uCpf = normalizeCPF(u.cpf || u.rg);
+      if (uCpf === MASTER_CPF || u.role === "ADM_MASTER") return 0;
+      if (Boolean(u.isAdmin) || u.role === "ADM") return 1;
+      return 2;
+    }
+
+    function renderAdm() {
+      document.getElementById("adm-saved-toast").classList.add("hidden");
+      setAdmTab(activeAdmTab);
+      renderNoticeBoard();
+
+      const usersDiv = document.getElementById("adm-users-list");
+      const countEl = document.getElementById("adm-users-count");
+      const rawQuery = (document.getElementById("adm-user-search").value || "").trim();
+      const normQuery = normalizeName(rawQuery);
+      const digitQuery = rawQuery.replace(/\D/g, "");
+
+      const indexedUsers = appState.users
+        .map((u, idx) => ({ u, idx }))
+        .sort((a, b) => (getUserPriorityRank(a.u) - getUserPriorityRank(b.u)) || (a.idx - b.idx));
+
+      const tokens = normQuery ? normQuery.split(" ").filter(Boolean) : [];
+      const filtered = indexedUsers.filter(({ u }) => {
+        if (!rawQuery) return true;
+        const text = normalizeName([u.postoGrad, u.nome, u.nomeGuerra, u.nomeCompleto, u.status, u.cpf, u.celular].filter(Boolean).join(" "));
+        const digits = [normalizeCPF(u.cpf), normalizeCPF(u.celular), normalizeCPF(u.celular2)].filter(Boolean).join(" ");
+        return (tokens.length > 0 && tokens.every(t => text.includes(t))) || (digitQuery.length > 0 && digits.includes(digitQuery));
+      });
+
+      if (lastDbSyncError) {
+        countEl.innerHTML = `<span style="color:#DC2626;">⚠️ ${lastDbSyncError}</span> (${appState.users.length} local)`;
+      } else {
+        countEl.textContent = rawQuery
+          ? `Encontrados: ${filtered.length} de ${appState.users.length}`
+          : `Total no banco: ${appState.users.length} usuário(s)`;
+      }
+
+      if (filtered.length === 0) {
+        usersDiv.innerHTML = `<div style="text-align:center; color:#666; font-size:0.8rem; padding:16px;">Nenhum usuário encontrado.</div>`;
+      } else {
+        const callerIsMaster = isMasterUser();
+        usersDiv.innerHTML = filtered.map(({ u, idx }) => {
+          const uCpf = normalizeCPF(u.cpf || u.rg);
+          const isRowMaster = uCpf === MASTER_CPF || u.role === "ADM_MASTER";
+          const isRowAdm = !isRowMaster && (Boolean(u.isAdmin) || u.role === "ADM");
+          const stUpper = isRowMaster ? "ATIVO" : String(u.status || "PENDENTE").toUpperCase();
+          const stClass = stUpper === "ATIVO" ? "st-ativo" : (stUpper === "BLOQUEADO" ? "st-bloqueado" : "st-pendente");
+
+          const actionBtn = isRowMaster
+            ? `<span class="pill-status" style="background:#23293F; color:#FFD000;">ADM MASTER</span>`
+            : (stUpper === "ATIVO"
+                ? `<button class="btn-mini btn-mini-red" onclick="setUserStatus(${idx}, 'BLOQUEADO')">BLOQUEAR</button>`
+                : `<button class="btn-mini btn-mini-green" onclick="setUserStatus(${idx}, 'ATIVO')">AUTORIZAR</button>`);
+
+          const admSwitchHtml = (!isRowMaster && callerIsMaster)
+            ? `<div class="adm-switch-wrap">
+                 <span>ADM</span>
+                 <label class="switch">
+                   <input type="checkbox" ${isRowAdm ? "checked" : ""} onchange="toggleUserAdmin(${idx}, this.checked)" />
+                   <span class="slider-round"></span>
+                 </label>
+               </div>`
+            : (isRowAdm ? `<span class="pill-status" style="background:#E2E8F0; color:#1E293B;">ADM</span>` : "");
+
+          return `
+            <div class="user-row">
+              <div class="user-info-txt">
+                <div><strong>${fmtMissing(u.postoGrad)}</strong> • ${fmtMissing(u.nomeCompleto || u.nome)}</div>
+                <div style="color:#555; font-size:0.72rem;">Guerra: ${fmtMissing(u.nomeGuerra || u.nome)}</div>
+                <div style="color:#555; font-size:0.71rem;">CPF: ${fmtMissing(u.cpf)} • Cel: ${fmtMissing(u.celular)}</div>
+              </div>
+              <div class="user-actions-row">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span class="pill-status ${stClass}">${stUpper}</span>
+                  ${actionBtn}
+                </div>
+                ${admSwitchHtml}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const schedDiv = document.getElementById("adm-schedules-list");
+      const segToDomOrder = [1, 2, 3, 4, 5, 6, 0];
+      schedDiv.innerHTML = appState.schedules.map((sc, sIdx) => {
+        const chips = segToDomOrder.map(origDayIdx => `
+          <span class="day-chip ${sc.dias[origDayIdx] ? "selected" : ""}" onclick="toggleSchedDay(${sIdx}, ${origDayIdx})">${DAYS_LABELS[origDayIdx]}</span>
+        `).join("");
+        return `
+          <div class="sched-row">
+            <div class="sched-top">
+              <input type="time" class="time-input" value="${sc.hora}" onchange="changeSchedTime(${sIdx}, this.value)" />
+              <label class="switch">
+                <input type="checkbox" ${sc.ativo ? "checked" : ""} onchange="toggleSchedActive(${sIdx}, this.checked)" />
+                <span class="slider-round green-sw"></span>
+              </label>
+            </div>
+            <div class="days-row">${chips}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.setUserStatus = (idx, status) => { appState.users[idx].status = status; renderAdm(); };
+    window.toggleUserAdmin = (idx, val) => { appState.users[idx].isAdmin = val; };
+    window.toggleSchedActive = (sIdx, val) => { appState.schedules[sIdx].ativo = val; };
+    window.changeSchedTime = (sIdx, val) => { appState.schedules[sIdx].hora = val; };
+    window.toggleSchedDay = (sIdx, dIdx) => { appState.schedules[sIdx].dias[dIdx] = !appState.schedules[sIdx].dias[dIdx]; renderAdm(); };
+
+    document.getElementById("btn-save-adm").addEventListener("click", async () => {
+      const btnSave = document.getElementById("btn-save-adm");
+      const toast = document.getElementById("adm-saved-toast");
+      btnSave.disabled = true;
+      const origTxt = btnSave.textContent;
+      btnSave.textContent = "SALVANDO...";
+      toast.classList.add("hidden");
+      saveLocal();
+
+      try {
+        const resp = await callBackend("saveAdminData", {
+          adminCpf: (appState.currentUser && (appState.currentUser.cpf || appState.currentUser.rg)) || MASTER_CPF,
+          users: appState.users,
+          schedules: appState.schedules
+        });
+        if (resp && resp.ok) {
+          toast.style.background = "#DCFCE7";
+          toast.style.borderColor = "#16A34A";
+          toast.style.color = "#14532D";
+          toast.textContent = "Alterações salvas no banco com sucesso!";
+        } else {
+          toast.style.background = "#FEE2E2";
+          toast.style.borderColor = "#DC2626";
+          toast.style.color = "#991B1B";
+          toast.textContent = "Falha ao salvar no banco: " + (resp?.message || "erro");
+        }
+        toast.classList.remove("hidden");
+      } finally {
+        btnSave.disabled = false;
+        btnSave.textContent = origTxt;
+      }
+    });
+
+    // ================= PROMPT DE INSTALACAO PWA NO LAUNCHER =================
+    let deferredInstallPrompt = null;
+    const installBanner = document.getElementById("install-banner");
+    const btnConfirmInstall = document.getElementById("btn-confirm-install");
+    const btnDismissInstall = document.getElementById("btn-dismiss-install");
+    const btnInstallManualTop = document.getElementById("btn-install-manual-top");
+    const installMsg = document.getElementById("install-banner-msg");
+
+    function isAlreadyInstalled() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function isIOSDevice() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isAlreadyInstalled()) {
+        installBanner.classList.remove("hidden");
+        if (btnInstallManualTop) btnInstallManualTop.classList.remove("hidden");
+      }
+    });
+
+    window.addEventListener("load", () => {
+      updateCalendarBadges();
+      if (!isAlreadyInstalled() && isIOSDevice()) {
+        installMsg.innerHTML = '<strong>Instalar Portão 4º BPM</strong><br/>Toque em <b>Compartilhar</b> e depois em <b>"Adicionar à Tela de Início"</b>.';
+        btnConfirmInstall.classList.add("hidden");
+        installBanner.classList.remove("hidden");
+      }
+    });
+
+    async function triggerInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      installBanner.classList.add("hidden");
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+    }
+
+    btnConfirmInstall.addEventListener("click", triggerInstallPrompt);
+    if (btnInstallManualTop) btnInstallManualTop.addEventListener("click", triggerInstallPrompt);
+    btnDismissInstall.addEventListener("click", () => installBanner.classList.add("hidden"));
+
+    window.addEventListener("appinstalled", () => {
+      installBanner.classList.add("hidden");
+      if (btnInstallManualTop) btnInstallManualTop.classList.add("hidden");
+      deferredInstallPrompt = null;
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Inicializacao
+    updateCalendarBadges();
+    if (appState.currentUser) {
+      showScreen("screen-main");
+    } else {
+      showScreen("screen-login");
+    }
   </script>
 </body>
 </html>

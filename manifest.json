@@ -1,0 +1,25 @@
+{
+  "name": "Acesso Portão - 4º BPM",
+  "short_name": "Portão 4º BPM",
+  "description": "Sistema de Acesso ao Portão do 4º Batalhão de Polícia Militar",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#3f4c8f",
+  "theme_color": "#3f4c8f",
+  "icons": [
+    {
+      "src": "./imagens/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./imagens/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
